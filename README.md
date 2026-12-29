@@ -6,6 +6,8 @@
 `os-toolkit` is a Python-first OS utility repo for file system operations that need more **control**, **safety**, and **operational clarity** than ad-hoc shell commands.
 It is a practical layer between raw `os`/`shutil` and a future agent-native ops toolkit.
 
+Project page: [OS Toolkit on hiteshgoyal.me](https://hiteshgoyal.me/projects/os-toolkit/)
+
 ## Transfer performance (1G copy benchmarks)
 
 Hardware copy benchmarks on ~1 GB corpora (Windows, SSD/HDD matrix). **Our tool:** `os_toolkit.transfer` via `file_transfer_pro.py`. Compared to `stdlib.copytree` and `robocopy`. Medians from multi-run orchestrator (≥3 valid runs, MAD outliers removed).
