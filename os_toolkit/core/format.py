@@ -43,14 +43,27 @@ def format_progress_bar(
     total_files: int,
     *,
     bar_width: int = 20,
+    speed_bytes: int | None = None,
 ) -> str:
-    """Render copy progress: bar, bytes, speed, ETA, and file counts."""
+    """Render copy progress: bar, bytes, speed, ETA, and file counts.
+
+    speed_bytes, when given, is the byte count used for speed and ETA
+    (for example bytes actually copied, excluding skipped or failed files).
+    """
     if bytes_total <= 0:
-        return f"{files_done} files"
+        if speed_bytes is None:
+            return f"{files_done} files"
+        speed = speed_bytes / elapsed if elapsed > 0 and speed_bytes > 0 else 0
+        return (
+            f"{human_readable_size(bytes_done)}  |  "
+            f"{human_readable_size(int(speed))}/s  |  "
+            f"{files_done} files"
+        )
     pct = min(bytes_done, bytes_total) / bytes_total
     filled = int(bar_width * pct)
     bar = "#" * filled + "-" * (bar_width - filled)
-    speed = bytes_done / elapsed if elapsed > 0 and bytes_done > 0 else 0
+    speed_source = bytes_done if speed_bytes is None else speed_bytes
+    speed = speed_source / elapsed if elapsed > 0 and speed_source > 0 else 0
     remaining = bytes_total - min(bytes_done, bytes_total)
     eta_str = (
         format_eta(int(remaining / speed))

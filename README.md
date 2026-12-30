@@ -53,7 +53,7 @@ python analyze_pro.py --help
 
 **Optional — developer shortcuts:** with [just](https://github.com/casey/just) installed, `just list` shows recipes such as `just test`, `just transfer --help`, `just analyze usage --help`.
 
-**Tests (optional):** `pip install pytest` then `python -m pytest -m "not slow and not requires_ml" -q` (67 passed, 2 deselected at last check). Or `just test`.
+**Tests (optional):** `pip install pytest` then `python -m pytest -m "not slow and not requires_ml" -q` (85 passed, 2 deselected at last check on Windows). Or `just test`.
 
 **Benchmarks (optional):** `just install bench` for corpus fetch (`requests`); `just check` runs fast tests plus synthetic bench smoke. Hardware transfer medians: `just bench-multi transfer ...` — see [benchmarks/README.md](benchmarks/README.md) (prep, warnings, runtime) and published numbers in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
@@ -119,6 +119,13 @@ Disk-aware parallel copy: SSD paths use threaded `ssd_copy`; HDD paths use seque
 ```bash
 python file_transfer_pro.py --source "<src>" --dest "<dst>"
 ```
+
+- **Long paths:** On Windows, the HDD and SSD copy paths use extended-length paths for files and folders longer than 260 characters, including local drives and UNC network shares. This covers source traversal, creating destination folders, copying files, and finding existing files when resuming.
+- **Resume:** Re-running the same command skips destination files whose size matches the source. Only file size is compared, not file contents or modification time.
+- **Errors and exit code:** If a file or folder fails, the transfer continues. The final summary shows copied, skipped, and failed counts and bytes, lists the first 20 failures, and says how many more there were. The CLI exits with code 1 if anything failed.
+- **Progress:** Progress is measured against the total scanned from the source. HDD mode does an extra scan before copying when progress is shown. Displayed speed and ETA use only bytes actually copied, excluding skipped and failed files. Quiet mode (`-v 0`) hides progress but still prints the final summary.
+- **Dry run:** Add `--dry-run` to preview the transfer. Neither HDD nor SSD mode creates files or folders during a dry run.
+- **Drive roots:** If the source is a drive root such as `C:\`, the tool warns and continues. A plain file copy is not a restorable system backup, and locked or protected files may fail to copy.
 
 ### 2) Usage analysis
 

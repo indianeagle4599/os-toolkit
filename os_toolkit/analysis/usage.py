@@ -7,6 +7,7 @@ import time
 from typing import Dict, Optional
 
 from os_toolkit.core.format import human_readable_size
+from os_toolkit.core.paths import extended_path, strip_extended_path
 
 _TREE_ASCII = str.maketrans({"└": "`", "├": "|", "│": "|", "─": "-"})
 
@@ -40,8 +41,9 @@ def index_file_sizes(root: str) -> Dict[str, int]:
     """Return {relative_path: size_bytes} for every file under root."""
     sizes: Dict[str, int] = {}
     root_abs = os.path.abspath(root)
-    if not os.path.isdir(root_abs):
+    if not os.path.isdir(extended_path(root_abs)):
         return sizes
+    root_plain = strip_extended_path(root_abs)
 
     def walk(dir_path: str) -> None:
         try:
@@ -49,7 +51,9 @@ def index_file_sizes(root: str) -> Dict[str, int]:
                 for entry in entries:
                     try:
                         if entry.is_file(follow_symlinks=False):
-                            rel = os.path.relpath(entry.path, root_abs)
+                            rel = os.path.relpath(
+                                strip_extended_path(entry.path), root_plain
+                            )
                             sizes[rel] = entry.stat().st_size
                         elif entry.is_dir(follow_symlinks=False):
                             walk(entry.path)
@@ -58,7 +62,7 @@ def index_file_sizes(root: str) -> Dict[str, int]:
         except OSError:
             pass
 
-    walk(root_abs)
+    walk(extended_path(root_abs))
     return sizes
 
 
