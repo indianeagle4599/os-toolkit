@@ -9,7 +9,7 @@ Recursively copies all files from a source directory to a destination directory.
 
 On Windows, when the destination is rotational and `OS_TOOLKIT_ROBOCOPY=1`, an optional robocopy backend may run for large trees (see Guarantees) before falling back to `hdd_copy`.
 
-At verbosity 1, both paths print periodic progress (`files_done/total_files`) and a final line with duration and copied/skipped/failed counts. Failed files are reported; the job continues and returns `False` if any copy failed.
+At verbosity 1 or 2, both paths print periodic progress (`files_done/total_files`) as a percentage of the total source. SSD mode gets the totals from its initial scan. HDD mode runs an extra source scan before copying when progress is shown; `verbosity=0` skips that extra scan. Progress includes copied, skipped, and failed files, but speed and ETA use only bytes actually copied. The final summary shows duration and copied, skipped, and failed counts and bytes. Verbosity 2 adds the extra `done ...` line. The job continues after file or directory failures and returns `False` if anything failed.
 
 There is no prescan size-bucket summary, no file-ordering strategy, no adaptive worker tuning, and no multiprocessing pool on the production path.
 
@@ -23,13 +23,23 @@ Optional defaults file `file_transfer_config.py` may set SOURCE, DEST, WORKERS, 
 
 ## Outputs
 
-Optional startup banner from the CLI. Progress lines at verbosity 1 while work runs. Final summary: duration and counts for copied, skipped, and failed (HDD/SSD paths), or robocopy summary when that backend completes. Dry-run on the SSD path prints would-copy and skip counts without writing files; dry-run on the HDD path walks the tree and counts work without `copy2`.
+Optional startup banner from the CLI. Progress lines at verbosity 1 or 2 while work runs. Final summary at every verbosity: duration and counts for copied, skipped, and failed (HDD/SSD paths), or robocopy summary when that backend completes. For HDD and SSD copies, the summary includes bytes; for actual transfers it also shows the average copy speed. A dry run on either path prints would-copy counts and bytes and skipped counts, without changing anything on disk.
 
-The copy function returns `False` when validation fails, robocopy fails with exit code ≥ 8, or any file copy failed; `True` when every file was copied or skipped as already up to date.
+The final summary lists the first 20 failures with their paths and errors, and reports how many more failures occurred. The failed count includes failed file copies, unreadable source directories, and destination directories that could not be created. Files that cannot be copied because their destination directory failed are also counted as failed.
+
+The copy function returns `False` when validation fails, robocopy fails with exit code ≥ 8, or any file or directory operation failed; `True` when every file was copied or skipped as already up to date. The CLI exits with code 1 when the copy function returns `False`. This also applies to source directory read errors found during a dry run.
 
 ## Guarantees
 
-Dry-run performs no file writes on the SSD path; the HDD dry-run path does not call `copy2`. Re-running against an existing destination skips files where the destination already exists with the same byte size as the source (no content hash). Parent directories are created before each copy. On Windows, source paths use extended-length path handling where applicable. The tool does not delete or truncate source files.
+Dry-run changes nothing on disk on either the HDD or SSD path: it creates no directories and copies no files. Re-running against an existing destination skips files where the destination already exists with the same byte size as the source (no content hash). Outside a dry run, parent directories are created before each copy. The tool does not delete or truncate source files.
+
+**Windows long paths**
+
+On Windows, both HDD and SSD paths use extended-length paths for source traversal, destination directory creation, file copies, and the resume index. This supports paths longer than the legacy 260-character limit without requiring the Windows long-path setting. UNC shares use the extended UNC form. Listed failure paths are shown without the extended prefix. Linux and macOS paths are unchanged.
+
+**Drive-root sources**
+
+If the source is a filesystem or drive root, `parallel_copy` prints a warning and continues: a plain file copy is not a restorable system backup. A destination inside the source is rejected, including a destination on the same drive when the source is that drive's root.
 
 **Media routing**
 
@@ -37,7 +47,7 @@ Destination is treated as slow (HDD or unknown rotational) when `rotational_for_
 
 **Source stat calls**
 
-Per-file `os.stat` on the source runs only when resume indexing is active (`dest_sizes` non-empty) or `verbosity >= 1` (byte progress). Fresh destinations at `verbosity=0` skip source stats; resume still compares sizes when the destination index was built. At `verbosity=0`, no progress lines and no final `done` summary are printed.
+Per-file `os.stat` on the source runs for every file and verbosity level, so the final summary can report bytes. A file whose source size cannot be read is not treated as already copied during resume. At `verbosity=0`, no progress lines are printed and the HDD pre-scan is skipped, but the final summary is still printed. The extra `done ...` line is printed only at `verbosity=2`.
 
 **Robocopy backend (Windows, opt-in)**
 
@@ -45,7 +55,7 @@ Set `OS_TOOLKIT_ROBOCOPY=1` to attempt robocopy for HDD destinations when the so
 
 ## Known limits
 
-Resume uses size equality only, not content hash or modification time. A failed file is reported but does not abort the whole job. There is no sync, merge, or delete mode. Output does not go under `runs/`. `worker.py` and `strategies.py` are not used by the production copy path (test infrastructure only).
+Resume uses size equality only, not content hash or modification time. A failed file or directory is reported but does not abort the whole job. The optional robocopy backend keeps its own exit codes and summary. There is no sync, merge, or delete mode. Output does not go under `runs/`. `worker.py` and `strategies.py` are not used by the production copy path (test infrastructure only).
 
 ## Adversarial surfaces
 
